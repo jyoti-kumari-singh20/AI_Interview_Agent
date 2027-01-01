@@ -31,17 +31,6 @@ const Step2Interview = ({ interviewData, onFinish }) => {
   const aiPlayingRef = useRef(false);
   const startMic = () => {
     if (!recognitionRef.current) return;
-    if (isAIPlaying) return;
-    if (recognitionRunningRef.current) return;
-
-    try {
-      recognitionRef.current.start();
-    } catch (error) {
-      console.log("Mic error:", error);
-    }
-  };
-  const startMic = () => {
-    if (!recognitionRef.current) return;
     if (aiPlayingRef.current) return;
     if (!micOnRef.current) return;
     if (recognitionRunningRef.current) return;
