@@ -27,6 +27,8 @@ const Step2Interview = ({ interviewData, onFinish }) => {
   const recognitionRunningRef = useRef(false);
   const videoRef = useRef(null);
   const currentQuestion = questions[currentIndex];
+  const micOnRef = useRef(true);
+  const aiPlayingRef = useRef(false);
   const startMic = () => {
     if (!recognitionRef.current) return;
     if (isAIPlaying) return;
@@ -38,19 +40,35 @@ const Step2Interview = ({ interviewData, onFinish }) => {
       console.log("Mic error:", error);
     }
   };
+  const startMic = () => {
+    if (!recognitionRef.current) return;
+    if (aiPlayingRef.current) return;
+    if (!micOnRef.current) return;
+    if (recognitionRunningRef.current) return;
+
+    try {
+      recognitionRef.current.start();
+    } catch (error) {
+      console.log("Mic error:", error);
+    }
+  };
+
   const stopMic = () => {
-    if (recognitionRef.current) {
+    if (recognitionRef.current && recognitionRunningRef.current) {
       recognitionRef.current.stop();
     }
   };
 
   const toggleMic = () => {
     if (isMicOn) {
+      micOnRef.current = false;
       stopMic();
+      setIsMicOn(false);
     } else {
+      micOnRef.current = true;
+      setIsMicOn(true);
       startMic();
     }
-    setIsMicOn((prev) => !prev);
   };
   useEffect(() => {
     const loadVoices = () => {
@@ -107,6 +125,7 @@ const Step2Interview = ({ interviewData, onFinish }) => {
       utterance.volume = 1;
 
       utterance.onstart = () => {
+        aiPlayingRef.current = true;
         setIsAIPlaying(true);
         stopMic();
         videoRef.current?.play();
@@ -116,10 +135,11 @@ const Step2Interview = ({ interviewData, onFinish }) => {
         videoRef.current?.pause();
         videoRef.current.currentTime = 0;
 
+        aiPlayingRef.current = false;
         setIsAIPlaying(false);
         setSubtitle("");
 
-        if (isMicOn) startMic();
+        if (micOnRef.current) startMic();
 
         resolve();
       };
@@ -169,15 +189,18 @@ const Step2Interview = ({ interviewData, onFinish }) => {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [isIntroPhase, currentIndex,currentQuestion]);
+  }, [isIntroPhase, currentIndex, currentQuestion]);
 
   useEffect(() => {
-    if (!("webkitSpeechRecognition" in window)) {
-      alert("Speech Recognition not supported");
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      alert("Speech Recognition not supported in this browser");
       return;
     }
 
-    const recognition = new window.webkitSpeechRecognition();
+    const recognition = new SpeechRecognition();
 
     recognition.lang = "en-US";
     recognition.continuous = false;
@@ -192,31 +215,37 @@ const Step2Interview = ({ interviewData, onFinish }) => {
       let transcript = "";
 
       for (let i = 0; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript;
+        transcript += event.results[i][0].transcript + " ";
       }
 
-      setAnswer(transcript);
+      setAnswer(transcript.trim());
     };
 
     recognition.onerror = (e) => {
-      console.log("Recognition error:", e);
+      console.log("Recognition error:", e.error);
+      recognitionRunningRef.current = false;
     };
 
     recognition.onend = () => {
-  recognitionRunningRef.current = false;
-  console.log("Mic stopped");
+      recognitionRunningRef.current = false;
+      console.log("Mic stopped");
 
-  if (micOnRef.current && !aiPlayingRef.current) {
-    setTimeout(() => {
-      startMic();
-    }, 200);
-  }
-};
+      if (micOnRef.current && !aiPlayingRef.current) {
+        setTimeout(() => {
+          startMic();
+        }, 300);
+      }
+    };
 
     recognitionRef.current = recognition;
 
-    return () => recognition.stop();
-  }, [startMic]);
+    return () => {
+      recognitionRunningRef.current = false;
+      recognition.onend = null;
+      recognition.stop();
+      recognitionRef.current = null;
+    };
+  }, []);
 
   const submitAnswer = async () => {
     if (isSubmitting) return;
@@ -273,7 +302,7 @@ const Step2Interview = ({ interviewData, onFinish }) => {
       console.log(error);
     }
   };
- useEffect(() => {
+  useEffect(() => {
     if (isIntroPhase) return;
     if (!currentQuestion) return;
     if (timeLeft === 0 && !isSubmitting && !feedback) {
@@ -281,16 +310,13 @@ const Step2Interview = ({ interviewData, onFinish }) => {
     }
   }, [timeLeft]);
 
-  const micOnRef = useRef(true);
-  const aiPlayingRef = useRef(false);
+  useEffect(() => {
+    micOnRef.current = isMicOn;
+  }, [isMicOn]);
 
-  // useEffect(() => {
-  //   micOnRef.current = isMicOn;
-  // }, [isMicOn]);
-
-  // useEffect(() => {
-  //   aiPlayingRef.current = isAIPlaying;
-  // }, [isAIPlaying]);
+  useEffect(() => {
+    aiPlayingRef.current = isAIPlaying;
+  }, [isAIPlaying]);
 
   useEffect(() => {
     return () => {
