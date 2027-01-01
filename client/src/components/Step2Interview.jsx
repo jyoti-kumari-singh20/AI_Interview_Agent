@@ -192,28 +192,44 @@ const Step2Interview = ({ interviewData, onFinish }) => {
     const recognition = new SpeechRecognition();
 
     recognition.lang = "en-US";
-    recognition.continuous = false;
+    recognition.continuous = true;
     recognition.interimResults = true;
 
     recognition.onstart = () => {
       recognitionRunningRef.current = true;
       console.log("Mic started");
     };
-
     recognition.onresult = (event) => {
-      let transcript = "";
+  console.log("Speech result event:", event);
 
-      for (let i = 0; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript + " ";
-      }
+  let transcript = "";
 
-      setAnswer(transcript.trim());
-    };
+  for (let i = 0; i < event.results.length; i++) {
+    transcript += event.results[i][0].transcript + " ";
+  }
 
-    recognition.onerror = (e) => {
-      console.log("Recognition error:", e.error);
-      recognitionRunningRef.current = false;
-    };
+  console.log("Transcript:", transcript);
+  setAnswer(transcript.trim());
+};
+
+recognition.onerror = (event) => {
+  console.error("Speech recognition error:", event.error);
+  console.error("Error details:", event);
+};
+    // recognition.onresult = (event) => {
+    //   let transcript = "";
+
+    //   for (let i = 0; i < event.results.length; i++) {
+    //     transcript += event.results[i][0].transcript + " ";
+    //   }
+
+    //   setAnswer(transcript.trim());
+    // };
+
+    // recognition.onerror = (e) => {
+    //   console.log("Recognition error:", e.error);
+    //   recognitionRunningRef.current = false;
+    // };
 
     recognition.onend = () => {
       recognitionRunningRef.current = false;
